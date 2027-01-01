@@ -67,10 +67,15 @@ const customerSchema = z.object({
   shopName: z.string().min(1).max(160),
   shopkeeperName: z.string().max(160).optional().nullable(),
   phone: z.string().max(100).optional().nullable(),
-  address: z.string().max(300).optional().nullable()
+  address: z.string().max(300).optional().nullable(),
+  latitude: z.number().min(-90).max(90).optional().nullable(),
+  longitude: z.number().min(-180).max(180).optional().nullable()
 });
 
-router.post("/", requireRole("OWNER"), async (req, res) => {
+// Owner or order booker can pin a new shop — a booker is usually the one
+// standing at the shop when it's first added, so they need to be able to
+// create it on the spot rather than wait for the owner to do it later.
+router.post("/", requireRole("OWNER", "ORDER_BOOKER"), async (req, res) => {
   const parsed = customerSchema.safeParse(req.body);
   if (!parsed.success) {
     return res.status(400).json({ error: parsed.error.issues[0].message });
@@ -82,7 +87,9 @@ router.post("/", requireRole("OWNER"), async (req, res) => {
       shopName: data.shopName,
       shopkeeperName: data.shopkeeperName || null,
       phone: data.phone || null,
-      address: data.address || null
+      address: data.address || null,
+      latitude: data.latitude ?? null,
+      longitude: data.longitude ?? null
     }
   });
   res.status(201).json({ customer: { ...customer, balance: 0 } });
@@ -106,6 +113,8 @@ router.put("/:id", requireRole("OWNER"), async (req, res) => {
       ...(data.shopkeeperName !== undefined && { shopkeeperName: data.shopkeeperName || null }),
       ...(data.phone !== undefined && { phone: data.phone || null }),
       ...(data.address !== undefined && { address: data.address || null }),
+      ...(data.latitude !== undefined && { latitude: data.latitude }),
+      ...(data.longitude !== undefined && { longitude: data.longitude }),
       ...(data.isActive !== undefined && { isActive: data.isActive })
     }
   });

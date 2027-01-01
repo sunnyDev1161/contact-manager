@@ -9,6 +9,7 @@ const productRoutes = require("./routes/product.routes");
 const saleRoutes = require("./routes/sale.routes");
 const businessRoutes = require("./routes/business.routes");
 const customerRoutes = require("./routes/customer.routes");
+const visitRoutes = require("./routes/visit.routes");
 
 // Building the Express app is split out from starting the HTTP listener
 // (index.js) so tests can require this module and drive it with supertest
@@ -36,6 +37,7 @@ app.use("/api/products", productRoutes);
 app.use("/api/sales", saleRoutes);
 app.use("/api/business", businessRoutes);
 app.use("/api/customers", customerRoutes);
+app.use("/api/visits", visitRoutes);
 
 app.use("/api", (req, res) => res.status(404).json({ error: "Not found" }));
 

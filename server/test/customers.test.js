@@ -18,6 +18,26 @@ describe("customer CRUD", () => {
     expect(res.status).toBe(403);
   });
 
+  it("an order booker CAN create a customer, with a pinned location — they're usually standing at the shop", async () => {
+    const { token } = await registerBusiness();
+    const booker = await createStaff(token, { role: "ORDER_BOOKER" });
+    const bookerToken = (await request(app).post("/api/auth/login").send({ email: booker.email, password: booker.password })).body.token;
+    const res = await request(app).post("/api/customers").set("Authorization", `Bearer ${bookerToken}`).send({
+      shopName: "Malik General Store", latitude: 33.8209, longitude: 72.6621
+    });
+    expect(res.status).toBe(201);
+    expect(res.body.customer.latitude).toBe(33.8209);
+    expect(res.body.customer.longitude).toBe(72.6621);
+  });
+
+  it("a delivery rider cannot create a customer — not their job either", async () => {
+    const { token } = await registerBusiness();
+    const rider = await createStaff(token, { role: "DELIVERY_RIDER" });
+    const riderToken = (await request(app).post("/api/auth/login").send({ email: rider.email, password: rider.password })).body.token;
+    const res = await request(app).post("/api/customers").set("Authorization", `Bearer ${riderToken}`).send({ shopName: "X" });
+    expect(res.status).toBe(403);
+  });
+
   it("staff CAN record a payment (deliberately not owner-only)", async () => {
     const { token } = await registerBusiness();
     const staff = await createStaff(token);
