@@ -36,6 +36,8 @@ model Business {
   sales         Sale[]
   customers     Customer[]
   ledgerEntries LedgerEntry[]
+  visits        Visit[]
+  locationPings LocationPing[]
 }
 
 model User {
@@ -52,6 +54,8 @@ model User {
   sales         Sale[]
   ledgerEntries LedgerEntry[] // payments/credits this user recorded
   voidedSales   Sale[]        @relation("SaleVoidedBy")
+  visits        Visit[]
+  locationPings LocationPing[]
 
   @@index([businessId])
 }
@@ -67,13 +71,66 @@ model Customer {
   shopkeeperName String?
   phone          String?
   address        String?
+  latitude       Float? // pinned once, typically by the order booker standing at the shop —
+  longitude      Float? // precise enough to navigate straight back to it later
   isActive       Boolean  @default(true)
   createdAt      DateTime @default(now())
 
   sales         Sale[]
   ledgerEntries LedgerEntry[]
+  visits        Visit[]
 
   @@index([businessId])
+}
+
+// One order booker's stop at one shop. checkOutAt/durationSeconds are null
+// until they check out — an open visit (no checkout yet) blocks starting a
+// new one for the same booker, so two visits can never overlap and corrupt
+// the time math.
+model Visit {
+  id                String    @id @default(uuid())
+  businessId        String
+  business          Business  @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  userId            String // the order booker
+  user              User      @relation(fields: [userId], references: [id])
+  customerId        String // the shop
+  customer          Customer  @relation(fields: [customerId], references: [id])
+  checkInAt         DateTime  @default(now())
+  checkInLatitude   Float
+  checkInLongitude  Float
+  checkOutAt        DateTime?
+  checkOutLatitude  Float?
+  checkOutLongitude Float?
+  durationSeconds   Int? // checkOutAt - checkInAt, computed and stored at checkout time
+
+  pings LocationPing[]
+
+  @@index([businessId])
+  @@index([userId])
+  @@index([customerId])
+  @@index([checkInAt])
+}
+
+// A single GPS breadcrumb, recorded periodically while an order booker is
+// out on their route — whether checked in at a shop (visitId set) or
+// travelling between two of them (visitId null). Together, one booker's
+// pings for a day trace their actual route.
+model LocationPing {
+  id         String   @id @default(uuid())
+  businessId String
+  business   Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  userId     String
+  user       User     @relation(fields: [userId], references: [id])
+  visitId    String?
+  visit      Visit?   @relation(fields: [visitId], references: [id], onDelete: SetNull)
+  latitude   Float
+  longitude  Float
+  recordedAt DateTime @default(now())
+
+  @@index([businessId])
+  @@index([userId])
+  @@index([visitId])
+  @@index([recordedAt])
 }
 
 // The credit ledger. Every sale-on-credit and every payment received is its
